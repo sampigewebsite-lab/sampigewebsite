@@ -331,7 +331,7 @@ export default async function RootLayout({
           {`
             (function() {
               var trackingId = 'e6b4afde-7892-4faa-9761-e7f063885b08';
-              var endpoint = 'https://csquare360.space/api/webhooks/website-visitor';
+              var endpoint = 'https://csquare360.space/api/public/events';
 
               var visitorId = localStorage.getItem('lf_visitor_id');
               if (!visitorId) {
