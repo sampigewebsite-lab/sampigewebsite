@@ -9,7 +9,7 @@ import {
   Plus, Pencil, Trash2, Save, X, Image as ImageIcon,
   Handshake, Star, Users, Sparkles, Heart, Target, Leaf,
   TrendingUp, GraduationCap, Laptop, Briefcase, Inbox, HandHeart,
-  Eye, MessageCircle, FileText, ArrowUpRight, Landmark
+  Eye, MessageCircle, FileText, ArrowUpRight, Landmark, Phone
 } from 'lucide-react'
 import { compressImage } from '@/lib/compressImage'
 
@@ -125,6 +125,34 @@ export default function AdminCSRPage() {
     intro_text: '',
   })
   const [savingContent, setSavingContent] = useState(false)
+
+  const formatDateTime = (dateString: string) => {
+    if (!dateString) return { date: '—', time: '' }
+    const date = new Date(dateString)
+    return {
+      date: date.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      }),
+      time: date.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      })
+    }
+  }
+
+  const deleteEnquiry = async (id: string, companyName?: string) => {
+    if (!confirm(`Permanently delete corporate enquiry from "${companyName || 'this company'}"?\n\nThis action cannot be undone.`)) return
+    const { error } = await supabase.from('csr_enquiries').delete().eq('id', id)
+    if (error) {
+      toast.error('Failed to delete: ' + error.message)
+      return
+    }
+    toast.success('Corporate enquiry deleted')
+    setEnquiries((prev) => prev.filter((e) => e.id !== id))
+  }
 
   const fetchAll = useCallback(async () => {
     setLoading(true)
@@ -326,46 +354,73 @@ export default function AdminCSRPage() {
               <table className="w-full text-left text-sm text-[#D0D0D0]">
                 <thead className="bg-[#1A1A1A] text-[#B0B0B0] uppercase text-xs">
                   <tr>
+                    <th className="px-6 py-4">Date & Time</th>
                     <th className="px-6 py-4">Company</th>
                     <th className="px-6 py-4">Contact</th>
                     <th className="px-6 py-4">Format</th>
                     <th className="px-6 py-4 text-center">Employees</th>
                     <th className="px-6 py-4">Date Preference</th>
                     <th className="px-6 py-4 text-center">Status</th>
-                    <th className="px-6 py-4">Actions</th>
+                    <th className="px-6 py-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-950">
-                  {enquiries.map((enq) => (
-                    <tr key={enq.id} className="hover:bg-[#151515] transition-colors">
-                      <td className="px-6 py-4 font-bold text-white">{enq.company_name}</td>
-                      <td className="px-6 py-4">
-                        <div>{enq.contact_name}</div>
-                        <div className="text-xs text-[#B0B0B0]">{enq.email}</div>
-                      </td>
-                      <td className="px-6 py-4 text-gold-500 font-medium">{enq.preferred_activity || 'Guidance Requested'}</td>
-                      <td className="px-6 py-4 text-center">{enq.employee_count}</td>
-                      <td className="px-6 py-4">
-                        {enq.preferred_date ? new Date(enq.preferred_date).toLocaleDateString('en-IN') : 'Flexible'}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <span className="bg-gold-500/10 text-gold-500 border border-gold-500/20 px-2.5 py-1 rounded-full text-xs font-semibold">
-                          {enq.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <Link
-                          href={`/admin/csr/enquiries/${enq.id}`}
-                          className="bg-gold-500 text-black px-3 py-1.5 rounded-lg text-xs font-bold hover:scale-105 transition-transform block text-center"
-                        >
-                          View CRM
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
+                  {enquiries.map((enq) => {
+                    const dt = formatDateTime(enq.created_at)
+                    return (
+                      <tr key={enq.id} className="hover:bg-[#151515] transition-colors">
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="font-medium text-white">{dt.date}</div>
+                          <div className="text-xs text-gold-500/80">{dt.time}</div>
+                        </td>
+                        <td className="px-6 py-4 font-bold text-white">{enq.company_name}</td>
+                        <td className="px-6 py-4">
+                          <div className="font-medium text-white">{enq.contact_name}</div>
+                          {enq.phone && (
+                            <a
+                              href={`https://wa.me/${enq.phone.replace(/\D/g, '')}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-gold-500 hover:underline flex items-center gap-1 mt-0.5"
+                            >
+                              <Phone className="w-3 h-3" /> {enq.phone}
+                            </a>
+                          )}
+                          <div className="text-xs text-[#B0B0B0]">{enq.email}</div>
+                        </td>
+                        <td className="px-6 py-4 text-gold-500 font-medium">{enq.preferred_activity || 'Guidance Requested'}</td>
+                        <td className="px-6 py-4 text-center">{enq.employee_count}</td>
+                        <td className="px-6 py-4">
+                          {enq.preferred_date ? new Date(enq.preferred_date).toLocaleDateString('en-IN') : 'Flexible'}
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <span className="bg-gold-500/10 text-gold-500 border border-gold-500/20 px-2.5 py-1 rounded-full text-xs font-semibold">
+                            {enq.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-2">
+                            <Link
+                              href={`/admin/csr/enquiries/${enq.id}`}
+                              className="bg-gold-500 text-black px-3 py-1.5 rounded-lg text-xs font-bold hover:scale-105 transition-transform"
+                            >
+                              View CRM
+                            </Link>
+                            <button
+                              onClick={() => deleteEnquiry(enq.id, enq.company_name)}
+                              className="p-1.5 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded transition-colors"
+                              title="Delete Enquiry"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
                   {enquiries.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-6 py-12 text-center text-[#B0B0B0]">
+                      <td colSpan={8} className="px-6 py-12 text-center text-[#B0B0B0]">
                         No corporate enquiries recorded yet.
                       </td>
                     </tr>

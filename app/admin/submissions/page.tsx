@@ -53,6 +53,29 @@ export default function SubmissionsPage() {
   const [volunteers, setVolunteers] = useState<Volunteer[]>([])
   const [interns, setInterns] = useState<Intern[]>([])
 
+  const formatDateTime = (dateString: string) => {
+    if (!dateString) return { date: '—', time: '' }
+    const date = new Date(dateString)
+    return {
+      date: date.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }),
+      time: date.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      }),
+    }
+  }
+
+  const getWhatsAppUrl = (phone: string) => {
+    const cleaned = phone.replace(/\D/g, '')
+    const formatted = cleaned.length === 10 ? `91${cleaned}` : cleaned
+    return `https://wa.me/${formatted}`
+  }
+
   useEffect(() => {
     loadAll()
   }, [])
@@ -139,7 +162,7 @@ export default function SubmissionsPage() {
                 onClick={() => setActiveTab(tab.key)}
                 className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium transition ${
                   isActive
-                    ? 'bg-[#FFB300] text-black'
+                    ? 'bg-[#FFB300] text-black font-semibold'
                     : 'bg-[#1A1A1A] text-gray-400 border border-gray-700 hover:text-white'
                 }`}
               >
@@ -166,60 +189,80 @@ export default function SubmissionsPage() {
               (enquiries.length === 0 ? (
                 <EmptyState label="enquiries" />
               ) : (
-                enquiries.map((item) => (
-                  <div key={item.id} className="bg-[#1A1A1A] border border-gold-500/20 rounded-2xl p-6">
-                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
-                      <div>
-                        <h3 className="text-xl font-semibold text-white">{item.name}</h3>
-                        {item.subject && (
-                          <p className="text-sm text-[#FFB300] mt-1">{item.subject}</p>
-                        )}
-                        <p className="text-xs text-gray-500 mt-1">
-                          {new Date(item.created_at).toLocaleString()}
-                        </p>
+                enquiries.map((item) => {
+                  const dt = formatDateTime(item.created_at)
+                  return (
+                    <div key={item.id} className="bg-[#1A1A1A] border border-gold-500/20 rounded-2xl p-6">
+                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-xl font-semibold text-white">{item.name}</h3>
+                            {item.status === 'unread' && (
+                              <span className="bg-[#FFB300]/20 text-[#FFB300] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#FFB300]/30 tracking-wide uppercase">
+                                Unread
+                              </span>
+                            )}
+                          </div>
+                          {item.subject && (
+                            <p className="text-sm text-[#FFB300] mt-1">{item.subject}</p>
+                          )}
+                          <p className="text-xs text-gray-400 mt-1 flex items-center gap-1.5">
+                            <span className="text-white font-medium">{dt.date}</span>
+                            <span className="text-[#FFB300]">·</span>
+                            <span className="text-[#FFB300]/90 uppercase">{dt.time}</span>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={item.status}
+                            onChange={(e) =>
+                              updateStatus('contact_submissions', item.id, e.target.value, 'enquiries')
+                            }
+                            className="bg-black border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-[#FFB300]"
+                          >
+                            <option value="unread">unread</option>
+                            <option value="read">read</option>
+                            <option value="archived">archived</option>
+                          </select>
+                          <button
+                            onClick={() => removeItem('contact_submissions', item.id, 'enquiries')}
+                            className="p-2 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10"
+                            title="Delete submission"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={item.status}
-                          onChange={(e) =>
-                            updateStatus('contact_submissions', item.id, e.target.value, 'enquiries')
-                          }
-                          className="bg-black border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-[#FFB300]"
-                        >
-                          <option value="unread">unread</option>
-                          <option value="read">read</option>
-                          <option value="archived">archived</option>
-                        </select>
-                        <button
-                          onClick={() => removeItem('contact_submissions', item.id, 'enquiries')}
-                          className="p-2 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
 
-                    <div className="grid md:grid-cols-2 gap-3 text-sm mb-4">
-                      <p className="text-gray-300 flex items-center gap-2">
-                        <Mail className="w-4 h-4 text-[#FFB300]" />
-                        <a href={`mailto:${item.email}`} className="hover:text-[#FFB300]">
-                          {item.email}
-                        </a>
-                      </p>
-                      {item.phone && (
+                      <div className="grid md:grid-cols-2 gap-3 text-sm mb-4">
                         <p className="text-gray-300 flex items-center gap-2">
-                          <Phone className="w-4 h-4 text-[#FFB300]" />
-                          {item.phone}
+                          <Mail className="w-4 h-4 text-[#FFB300]" />
+                          <a href={`mailto:${item.email}`} className="hover:text-[#FFB300]">
+                            {item.email}
+                          </a>
                         </p>
-                      )}
-                    </div>
+                        {item.phone && (
+                          <p className="text-gray-300 flex items-center gap-2">
+                            <Phone className="w-4 h-4 text-[#FFB300]" />
+                            <a
+                              href={getWhatsAppUrl(item.phone)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="hover:text-[#FFB300] hover:underline"
+                            >
+                              {item.phone}
+                            </a>
+                          </p>
+                        )}
+                      </div>
 
-                    <div className="bg-black/50 rounded-xl p-4 border border-gray-800">
-                      <p className="text-sm text-gray-400 mb-1">Message</p>
-                      <p className="text-gray-200 whitespace-pre-wrap">{item.message}</p>
+                      <div className="bg-black/50 rounded-xl p-4 border border-gray-800">
+                        <p className="text-sm text-gray-400 mb-1">Message</p>
+                        <p className="text-gray-200 whitespace-pre-wrap">{item.message}</p>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  )
+                })
               ))}
 
             {/* Volunteers */}
@@ -227,68 +270,88 @@ export default function SubmissionsPage() {
               (volunteers.length === 0 ? (
                 <EmptyState label="volunteer applications" />
               ) : (
-                volunteers.map((item) => (
-                  <div key={item.id} className="bg-[#1A1A1A] border border-gold-500/20 rounded-2xl p-6">
-                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
-                      <div>
-                        <h3 className="text-xl font-semibold text-white">{item.name}</h3>
-                        <p className="text-xs text-gray-500 mt-1">
-                          {new Date(item.created_at).toLocaleString()}
-                        </p>
+                volunteers.map((item) => {
+                  const dt = formatDateTime(item.created_at)
+                  return (
+                    <div key={item.id} className="bg-[#1A1A1A] border border-gold-500/20 rounded-2xl p-6">
+                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-xl font-semibold text-white">{item.name}</h3>
+                            {item.status === 'new' && (
+                              <span className="bg-[#FFB300]/20 text-[#FFB300] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#FFB300]/30 tracking-wide uppercase">
+                                New
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-gray-400 mt-1 flex items-center gap-1.5">
+                            <span className="text-white font-medium">{dt.date}</span>
+                            <span className="text-[#FFB300]">·</span>
+                            <span className="text-[#FFB300]/90 uppercase">{dt.time}</span>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={item.status}
+                            onChange={(e) =>
+                              updateStatus('volunteer_submissions', item.id, e.target.value, 'volunteers')
+                            }
+                            className="bg-black border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-[#FFB300]"
+                          >
+                            <option value="new">new</option>
+                            <option value="contacted">contacted</option>
+                            <option value="approved">approved</option>
+                            <option value="rejected">rejected</option>
+                          </select>
+                          <button
+                            onClick={() => removeItem('volunteer_submissions', item.id, 'volunteers')}
+                            className="p-2 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10"
+                            title="Delete submission"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={item.status}
-                          onChange={(e) =>
-                            updateStatus('volunteer_submissions', item.id, e.target.value, 'volunteers')
-                          }
-                          className="bg-black border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-[#FFB300]"
-                        >
-                          <option value="new">new</option>
-                          <option value="contacted">contacted</option>
-                          <option value="approved">approved</option>
-                          <option value="rejected">rejected</option>
-                        </select>
-                        <button
-                          onClick={() => removeItem('volunteer_submissions', item.id, 'volunteers')}
-                          className="p-2 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
 
-                    <div className="grid md:grid-cols-2 gap-3 text-sm mb-4">
-                      <p className="text-gray-300 flex items-center gap-2">
-                        <Mail className="w-4 h-4 text-[#FFB300]" />
-                        <a href={`mailto:${item.email}`} className="hover:text-[#FFB300]">
-                          {item.email}
-                        </a>
-                      </p>
-                      <p className="text-gray-300 flex items-center gap-2">
-                        <Phone className="w-4 h-4 text-[#FFB300]" />
-                        {item.phone}
-                      </p>
-                      {item.area_of_interest && (
-                        <p className="text-gray-300">
-                          <span className="text-gray-500">Interest:</span> {item.area_of_interest}
+                      <div className="grid md:grid-cols-2 gap-3 text-sm mb-4">
+                        <p className="text-gray-300 flex items-center gap-2">
+                          <Mail className="w-4 h-4 text-[#FFB300]" />
+                          <a href={`mailto:${item.email}`} className="hover:text-[#FFB300]">
+                            {item.email}
+                          </a>
                         </p>
-                      )}
-                      {item.availability && (
-                        <p className="text-gray-300">
-                          <span className="text-gray-500">Availability:</span> {item.availability}
+                        <p className="text-gray-300 flex items-center gap-2">
+                          <Phone className="w-4 h-4 text-[#FFB300]" />
+                          <a
+                            href={getWhatsAppUrl(item.phone)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:text-[#FFB300] hover:underline"
+                          >
+                            {item.phone}
+                          </a>
                         </p>
+                        {item.area_of_interest && (
+                          <p className="text-gray-300">
+                            <span className="text-gray-500">Interest:</span> {item.area_of_interest}
+                          </p>
+                        )}
+                        {item.availability && (
+                          <p className="text-gray-300">
+                            <span className="text-gray-500">Availability:</span> {item.availability}
+                          </p>
+                        )}
+                      </div>
+
+                      {item.message && (
+                        <div className="bg-black/50 rounded-xl p-4 border border-gray-800">
+                          <p className="text-sm text-gray-400 mb-1">Message</p>
+                          <p className="text-gray-200 whitespace-pre-wrap">{item.message}</p>
+                        </div>
                       )}
                     </div>
-
-                    {item.message && (
-                      <div className="bg-black/50 rounded-xl p-4 border border-gray-800">
-                        <p className="text-sm text-gray-400 mb-1">Message</p>
-                        <p className="text-gray-200 whitespace-pre-wrap">{item.message}</p>
-                      </div>
-                    )}
-                  </div>
-                ))
+                  )
+                })
               ))}
 
             {/* Interns */}
@@ -296,68 +359,88 @@ export default function SubmissionsPage() {
               (interns.length === 0 ? (
                 <EmptyState label="intern applications" />
               ) : (
-                interns.map((item) => (
-                  <div key={item.id} className="bg-[#1A1A1A] border border-gold-500/20 rounded-2xl p-6">
-                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
-                      <div>
-                        <h3 className="text-xl font-semibold text-white">{item.name}</h3>
-                        <p className="text-xs text-gray-500 mt-1">
-                          {new Date(item.created_at).toLocaleString()}
+                interns.map((item) => {
+                  const dt = formatDateTime(item.created_at)
+                  return (
+                    <div key={item.id} className="bg-[#1A1A1A] border border-gold-500/20 rounded-2xl p-6">
+                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-xl font-semibold text-white">{item.name}</h3>
+                            {item.status === 'new' && (
+                              <span className="bg-[#FFB300]/20 text-[#FFB300] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#FFB300]/30 tracking-wide uppercase">
+                                New
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-gray-400 mt-1 flex items-center gap-1.5">
+                            <span className="text-white font-medium">{dt.date}</span>
+                            <span className="text-[#FFB300]">·</span>
+                            <span className="text-[#FFB300]/90 uppercase">{dt.time}</span>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={item.status}
+                            onChange={(e) =>
+                              updateStatus('intern_submissions', item.id, e.target.value, 'interns')
+                            }
+                            className="bg-black border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-[#FFB300]"
+                          >
+                            <option value="new">new</option>
+                            <option value="contacted">contacted</option>
+                            <option value="approved">approved</option>
+                            <option value="rejected">rejected</option>
+                          </select>
+                          <button
+                            onClick={() => removeItem('intern_submissions', item.id, 'interns')}
+                            className="p-2 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10"
+                            title="Delete submission"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid md:grid-cols-2 gap-3 text-sm mb-4">
+                        <p className="text-gray-300 flex items-center gap-2">
+                          <Mail className="w-4 h-4 text-[#FFB300]" />
+                          <a href={`mailto:${item.email}`} className="hover:text-[#FFB300]">
+                            {item.email}
+                          </a>
+                        </p>
+                        <p className="text-gray-300 flex items-center gap-2">
+                          <Phone className="w-4 h-4 text-[#FFB300]" />
+                          <a
+                            href={getWhatsAppUrl(item.phone)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:text-[#FFB300] hover:underline"
+                          >
+                            {item.phone}
+                          </a>
+                        </p>
+                        <p className="text-gray-300 flex items-center gap-2">
+                          <GraduationCap className="w-4 h-4 text-[#FFB300]" />
+                          {item.college || '—'}
+                        </p>
+                        <p className="text-gray-300">
+                          <span className="text-gray-500">Duration:</span> {item.duration}
+                        </p>
+                        <p className="text-gray-300 md:col-span-2">
+                          <span className="text-gray-500">Interest:</span> {item.interest}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={item.status}
-                          onChange={(e) =>
-                            updateStatus('intern_submissions', item.id, e.target.value, 'interns')
-                          }
-                          className="bg-black border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-[#FFB300]"
-                        >
-                          <option value="new">new</option>
-                          <option value="contacted">contacted</option>
-                          <option value="approved">approved</option>
-                          <option value="rejected">rejected</option>
-                        </select>
-                        <button
-                          onClick={() => removeItem('intern_submissions', item.id, 'interns')}
-                          className="p-2 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
 
-                    <div className="grid md:grid-cols-2 gap-3 text-sm mb-4">
-                      <p className="text-gray-300 flex items-center gap-2">
-                        <Mail className="w-4 h-4 text-[#FFB300]" />
-                        <a href={`mailto:${item.email}`} className="hover:text-[#FFB300]">
-                          {item.email}
-                        </a>
-                      </p>
-                      <p className="text-gray-300 flex items-center gap-2">
-                        <Phone className="w-4 h-4 text-[#FFB300]" />
-                        {item.phone}
-                      </p>
-                      <p className="text-gray-300 flex items-center gap-2">
-                        <GraduationCap className="w-4 h-4 text-[#FFB300]" />
-                        {item.college || '—'}
-                      </p>
-                      <p className="text-gray-300">
-                        <span className="text-gray-500">Duration:</span> {item.duration}
-                      </p>
-                      <p className="text-gray-300 md:col-span-2">
-                        <span className="text-gray-500">Interest:</span> {item.interest}
-                      </p>
+                      {item.message && (
+                        <div className="bg-black/50 rounded-xl p-4 border border-gray-800">
+                          <p className="text-sm text-gray-400 mb-1">Message</p>
+                          <p className="text-gray-200 whitespace-pre-wrap">{item.message}</p>
+                        </div>
+                      )}
                     </div>
-
-                    {item.message && (
-                      <div className="bg-black/50 rounded-xl p-4 border border-gray-800">
-                        <p className="text-sm text-gray-400 mb-1">Message</p>
-                        <p className="text-gray-200 whitespace-pre-wrap">{item.message}</p>
-                      </div>
-                    )}
-                  </div>
-                ))
+                  )
+                })
               ))}
           </div>
         )}

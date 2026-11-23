@@ -7,10 +7,9 @@ import Sidebar from '@/components/admin/Sidebar'
 import {
   Loader2, Save, Mail, Settings, MapPin, Upload, Plus,
   Trash2, Image as ImageIcon, Edit2, Calendar, BarChart3, CreditCard,
-  Phone, MessageSquare, AlertCircle, Copy, Check, Filter
+  Phone, MessageSquare, AlertCircle, Copy, Check, Filter, Clock
 } from 'lucide-react'
 import { compressImage } from '@/lib/compressImage'
-
 
 export default function PoojaAdminPage() {
   const [activeTab, setActiveTab] = useState<'enquiries' | 'content' | 'points' | 'proofs'>('enquiries')
@@ -23,10 +22,8 @@ export default function PoojaAdminPage() {
   const [uploadingField, setUploadingField] = useState<string | null>(null)
   const [editingEnquiry, setEditingEnquiry] = useState<any>(null)
 
-
   // Filter State
   const [filterType, setFilterType] = useState<'all' | 'due' | 'overdue' | 'unpaid' | 'paid'>('all')
-
 
   // Impact stats variables for the form
   const [impact1Value, setImpact1Value] = useState('')
@@ -38,24 +35,19 @@ export default function PoojaAdminPage() {
   const [impact4Value, setImpact4Value] = useState('')
   const [impact4Label, setImpact4Label] = useState('')
 
-
   // New Collection Point variables
   const [newPointName, setNewPointName] = useState('')
   const [newPointArea, setNewPointArea] = useState('')
   const [newPointAddress, setNewPointAddress] = useState('')
 
-
   const supabase = createClient()
-
 
   useEffect(() => {
     fetchData()
   }, [])
 
-
   async function fetchData() {
     setLoading(true)
-
 
     const [{ data: enqData }, { data: contentData }, { data: pointsData }, { data: proofsData }] = await Promise.all([
       supabase.from('pooja_enquiries').select('*').order('created_at', { ascending: false }),
@@ -64,12 +56,10 @@ export default function PoojaAdminPage() {
       supabase.from('donation_payment_proofs').select('*').order('created_at', { ascending: false })
     ])
 
-
     setEnquiries(enqData || [])
     setContent(contentData || {})
     setPoints(pointsData || [])
     setProofs(proofsData || [])
-
 
     const stats = contentData?.impact_stats
     if (Array.isArray(stats) && stats.length > 0) {
@@ -86,8 +76,6 @@ export default function PoojaAdminPage() {
     setLoading(false)
   }
 
-
-  // Handle single image upload
   // Handle single image upload with client-side compression
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>, fieldName: string) {
     const rawFile = e.target.files?.[0]
@@ -97,21 +85,16 @@ export default function PoojaAdminPage() {
       return
     }
 
-
     setUploadingField(fieldName)
 
-
     try {
-      // Compress in browser before upload
       const { file, summary } = await compressImage(rawFile)
       const fileExt = file.name.split('.').pop() || 'jpg'
       const fileName = `pooja_${fieldName}_${Date.now()}.${fileExt}`
 
-
       const { error: uploadError } = await supabase.storage
         .from('media')
         .upload(fileName, file, { upsert: true, contentType: file.type })
-
 
       if (uploadError) {
         toast.error('Upload failed: ' + uploadError.message)
@@ -119,13 +102,10 @@ export default function PoojaAdminPage() {
         return
       }
 
-
       const { data: pub } = supabase.storage.from('media').getPublicUrl(fileName)
-
 
       setContent((prev: any) => ({ ...prev, [fieldName]: pub.publicUrl }))
       await supabase.from('pooja_to_prakruthi_content').update({ [fieldName]: pub.publicUrl }).eq('id', 1)
-
 
       toast.success(`Image saved! ${summary}`)
     } catch (err: any) {
@@ -136,27 +116,21 @@ export default function PoojaAdminPage() {
     }
   }
 
-
- // Handle gallery upload with client-side compression
+  // Handle gallery upload with client-side compression
   async function handleGalleryUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const rawFile = e.target.files?.[0]
     if (!rawFile) return
 
-
     setUploadingField('gallery')
 
-
     try {
-      // Compress in browser before upload
       const { file, summary } = await compressImage(rawFile)
       const fileExt = file.name.split('.').pop() || 'jpg'
       const fileName = `pooja_gallery_${Date.now()}.${fileExt}`
 
-
       const { error: uploadError } = await supabase.storage
         .from('media')
         .upload(fileName, file, { upsert: true, contentType: file.type })
-
 
       if (uploadError) {
         toast.error('Upload failed: ' + uploadError.message)
@@ -164,14 +138,11 @@ export default function PoojaAdminPage() {
         return
       }
 
-
       const { data: pub } = supabase.storage.from('media').getPublicUrl(fileName)
       const updatedGallery = [...(content?.real_work_images || []), pub.publicUrl]
 
-
       setContent((prev: any) => ({ ...prev, real_work_images: updatedGallery }))
       await supabase.from('pooja_to_prakruthi_content').update({ real_work_images: updatedGallery }).eq('id', 1)
-
 
       toast.success(`Gallery photo added! ${summary}`)
     } catch (err: any) {
@@ -182,7 +153,6 @@ export default function PoojaAdminPage() {
     }
   }
 
-
   async function removeGalleryImage(index: number) {
     const updatedGallery = (content?.real_work_images || []).filter((_: any, i: number) => i !== index)
     setContent((prev: any) => ({ ...prev, real_work_images: updatedGallery }))
@@ -190,28 +160,23 @@ export default function PoojaAdminPage() {
     toast.success('Photo removed')
   }
 
-
-  // Handle Member Edits & Auto Next Due Date Calculation (Feature B)
+  // Handle Member Edits & Auto Next Due Date Calculation
   async function handleSaveEnquiryDetails(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!editingEnquiry) return
     setSaving(true)
 
-
     const formData = new FormData(e.currentTarget)
     const pStatus = formData.get('payment_status') as string
     
-    // Auto shift next due date if marked paid manually
     let calculatedDueDate = (formData.get('next_due_date') as string) || null
     let calculatedLastPayment = editingEnquiry.last_payment_date
-
 
     if (pStatus === 'Paid' && editingEnquiry.payment_status !== 'Paid') {
       const today = new Date()
       calculatedLastPayment = today.toISOString().split('T')[0]
       calculatedDueDate = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
     }
-
 
     const updates = {
       payment_status: pStatus,
@@ -222,7 +187,6 @@ export default function PoojaAdminPage() {
       next_due_date: calculatedDueDate,
       admin_notes: formData.get('admin_notes') as string,
     }
-
 
     const { error } = await supabase.from('pooja_enquiries').update(updates).eq('id', editingEnquiry.id)
     
@@ -236,7 +200,6 @@ export default function PoojaAdminPage() {
     setSaving(false)
   }
 
-
   // Handle Content / Text Save
   async function handleSaveContent(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -249,7 +212,6 @@ export default function PoojaAdminPage() {
       { value: impact3Value || '—', label: impact3Label || 'Collections Completed' },
       { value: impact4Value || '—', label: impact4Label || 'kg Compost Produced' },
     ]
-
 
     const updates = {
       hero_title_line1: formData.get('hero_title_line1'),
@@ -267,7 +229,6 @@ export default function PoojaAdminPage() {
       impact_stats,
     }
 
-
     const { error } = await supabase.from('pooja_to_prakruthi_content').update(updates).eq('id', 1)
     
     if (error) {
@@ -277,7 +238,6 @@ export default function PoojaAdminPage() {
     }
     setSaving(false)
   }
-
 
   // Handle Points
   async function handleAddPoint(e: React.FormEvent) {
@@ -299,19 +259,16 @@ export default function PoojaAdminPage() {
     fetchData()
   }
 
-
   async function togglePointStatus(id: string, current: boolean) {
     await supabase.from('pooja_collection_points').update({ is_active: !current }).eq('id', id)
     fetchData()
   }
-
 
   async function deletePoint(id: string) {
     if (!confirm('Delete this?')) return
     await supabase.from('pooja_collection_points').delete().eq('id', id)
     fetchData()
   }
-
 
   // Auto sets last_payment_date & shifts next_due_date forward by 30 days dynamically on verification
   async function markProofStatus(id: string, status: string, phone: string) {
@@ -321,7 +278,6 @@ export default function PoojaAdminPage() {
       const today = new Date()
       const calculatedLastPayment = today.toISOString().split('T')[0]
       const calculatedDueDate = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
-
 
       await supabase.from('pooja_enquiries').update({ 
         payment_status: 'Paid', 
@@ -337,7 +293,6 @@ export default function PoojaAdminPage() {
     fetchData()
   }
 
-
   async function deleteProof(id: string, screenshotUrl?: string) {
     if (!confirm('Delete proof?')) return
     
@@ -351,7 +306,6 @@ export default function PoojaAdminPage() {
     fetchData()
   }
 
-
   // Permanently delete a member from pooja_enquiries
   async function deleteEnquiry(id: string, name: string) {
     if (!confirm(`Permanently delete member "${name}"?\n\nThis cannot be undone.`)) return
@@ -364,13 +318,11 @@ export default function PoojaAdminPage() {
     }
 
     toast.success(`Deleted ${name}`)
-    // Close the edit modal if this member was open
     if (editingEnquiry?.id === id) setEditingEnquiry(null)
     fetchData()
   }
 
-
-  // Direct WhatsApp Reminder Generator (Feature B & C)
+  // Direct WhatsApp Reminder Generator
   function getWhatsAppReminderLink(name: string, phone: string) {
     const cleanPhone = phone.replace(/\D/g, '')
     const formattedPhone = cleanPhone.startsWith('91') && cleanPhone.length === 12 ? cleanPhone : `91${cleanPhone.slice(-10)}`
@@ -380,17 +332,30 @@ export default function PoojaAdminPage() {
     return `https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`
   }
 
+  // Date and Time Formatter
+  function formatDateTime(dateString: string) {
+    if (!dateString) return { date: '—', time: '' }
+    const date = new Date(dateString)
+    return {
+      date: date.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      }),
+      time: date.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      })
+    }
+  }
 
-  // Filter Logic (Feature B)
+  // Filter Logic
   const filteredEnquiries = enquiries.filter((enq) => {
     const todayStr = new Date().toISOString().split('T')[0]
     
-    // Is Overdue if next_due_date exists, is less than today, and status is not Paid
     const isOverdue = enq.next_due_date && enq.next_due_date < todayStr && enq.payment_status !== 'Paid'
-    
-    // Is Due This Month if next_due_date is in current month
     const isDueThisMonth = enq.next_due_date && enq.next_due_date.slice(0, 7) === todayStr.slice(0, 7) && enq.payment_status !== 'Paid'
-
 
     if (filterType === 'overdue') return isOverdue
     if (filterType === 'due') return isDueThisMonth
@@ -399,7 +364,6 @@ export default function PoojaAdminPage() {
     return true
   })
 
-
   // Bulk Clipboard Copy utility for Reminder messages
   function copyBulkReminderNumbers() {
     const overdueList = enquiries.filter(enq => {
@@ -407,17 +371,14 @@ export default function PoojaAdminPage() {
       return enq.next_due_date && enq.next_due_date < todayStr && enq.payment_status !== 'Paid'
     }).map(enq => enq.phone)
 
-
     if (overdueList.length === 0) {
       toast.error('No overdue members found.')
       return
     }
 
-
     navigator.clipboard.writeText(overdueList.join(', '))
     toast.success(`Copied ${overdueList.length} phone numbers!`)
   }
-
 
   if (loading) {
     return (
@@ -427,13 +388,11 @@ export default function PoojaAdminPage() {
     )
   }
 
-
   return (
     <div className="min-h-screen bg-black flex">
       <Sidebar />
       <main className="flex-1 overflow-auto p-6 md:p-10 text-gray-200">
         <Toaster position="top-right" />
-
 
         <div className="mb-8 border-b border-gray-800 pb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
@@ -443,8 +402,6 @@ export default function PoojaAdminPage() {
             </p>
           </div>
 
-
-          {/* Quick Stats Helper Panel */}
           <div className="flex gap-4">
             <button
               onClick={copyBulkReminderNumbers}
@@ -454,7 +411,6 @@ export default function PoojaAdminPage() {
             </button>
           </div>
         </div>
-
 
         {/* TABS */}
         <div className="flex flex-wrap gap-3 mb-8">
@@ -487,14 +443,13 @@ export default function PoojaAdminPage() {
           </button>
         </div>
 
-
         {/* ═══════════════════════════════════════════
             TAB 1: ENQUIRIES & MEMBERS
             ═══════════════════════════════════════════ */}
         {activeTab === 'enquiries' && (
           <div className="space-y-4">
             
-            {/* Filter Pill Actions (Feature B) */}
+            {/* Filter Pill Actions */}
             <div className="flex flex-wrap items-center gap-2 bg-[#141414] p-3 rounded-xl border border-gray-800">
               <span className="text-xs text-gray-400 px-2 flex items-center gap-1.5 font-bold uppercase">
                 <Filter className="w-3.5 h-3.5 text-[#FFB300]" /> Filters:
@@ -514,7 +469,6 @@ export default function PoojaAdminPage() {
               ))}
             </div>
 
-
             <div className="bg-[#141414] rounded-2xl border border-gray-800 overflow-hidden">
               {filteredEnquiries.length === 0 ? (
                 <div className="p-12 text-center text-gray-500">No members match this filter.</div>
@@ -527,6 +481,7 @@ export default function PoojaAdminPage() {
                         <th className="px-6 py-4">Payment</th>
                         <th className="px-6 py-4">Next Due</th>
                         <th className="px-6 py-4">Impact</th>
+                        <th className="px-6 py-4">Submitted Date & Time</th>
                         <th className="px-6 py-4">Action</th>
                       </tr>
                     </thead>
@@ -534,10 +489,10 @@ export default function PoojaAdminPage() {
                       {filteredEnquiries.map((enq) => {
                         const todayStr = new Date().toISOString().split('T')[0]
                         const isOverdue = enq.next_due_date && enq.next_due_date < todayStr && enq.payment_status !== 'Paid'
-
+                        const { date, time } = formatDateTime(enq.created_at)
 
                         return (
-                          <tr key={enq.id} className="hover:bg-black/40">
+                          <tr key={enq.id} className="hover:bg-black/40 transition-colors">
                             <td className="px-6 py-4">
                               <div className="font-bold text-white">{enq.full_name || enq.contact_person}</div>
                               <div className="text-[#FFB300] text-xs font-mono">{enq.phone} • {enq.participation_type}</div>
@@ -562,6 +517,15 @@ export default function PoojaAdminPage() {
                               <div className="text-white font-bold">{enq.total_kg_saved || 0} kg saved</div>
                               <div className="text-green-400">{enq.compost_kg_produced || 0} kg compost</div>
                             </td>
+                            <td className="px-6 py-4 text-xs whitespace-nowrap">
+                              <div className="text-white font-medium flex items-center gap-1.5">
+                                <Calendar className="w-3.5 h-3.5 text-[#FFB300]" />
+                                {date}
+                              </div>
+                              <div className="text-gray-400 text-[11px] ml-5">
+                                {time}
+                              </div>
+                            </td>
                             <td className="px-6 py-4 flex gap-2">
                               <button 
                                 onClick={() => setEditingEnquiry(enq)} 
@@ -570,7 +534,6 @@ export default function PoojaAdminPage() {
                                 <Edit2 className="w-3.5 h-3.5" /> Manage
                               </button>
                               
-                              {/* Direct WhatsApp Reminder Action */}
                               <a
                                 href={getWhatsAppReminderLink(enq.full_name || enq.contact_person, enq.phone)}
                                 target="_blank"
@@ -580,7 +543,6 @@ export default function PoojaAdminPage() {
                                 <MessageSquare className="w-3.5 h-3.5" /> Remind
                               </a>
 
-                              {/* Permanent Delete Action */}
                               <button
                                 onClick={() => deleteEnquiry(enq.id, enq.full_name || enq.contact_person || 'this member')}
                                 className="px-3 py-2 bg-red-900/40 text-red-400 rounded-lg text-xs font-bold hover:bg-red-900 hover:text-white flex items-center gap-1"
@@ -598,7 +560,6 @@ export default function PoojaAdminPage() {
             </div>
           </div>
         )}
-
 
         {/* Member Edit Modal */}
         {editingEnquiry && (
@@ -645,7 +606,6 @@ export default function PoojaAdminPage() {
           </div>
         )}
 
-
         {/* ═══════════════════════════════════════════
             TAB 2: PAYMENT PROOFS
             ═══════════════════════════════════════════ */}
@@ -671,7 +631,6 @@ export default function PoojaAdminPage() {
                       )}
                     </div>
 
-
                     <div className="flex-1 space-y-1.5">
                       <div className="flex justify-between items-start">
                         <div>
@@ -689,7 +648,6 @@ export default function PoojaAdminPage() {
                       <p className="text-xs text-gray-500 italic mt-2">{p.notes}</p>
                     </div>
 
-
                     <div className="flex flex-col gap-2 shrink-0 justify-center border-l border-gray-800 pl-6">
                       {p.status !== 'verified' && (
                         <button onClick={() => markProofStatus(p.id, 'verified', p.phone)} className="px-4 py-2 bg-green-600 text-white text-xs font-bold rounded-xl hover:bg-green-500">
@@ -704,14 +662,12 @@ export default function PoojaAdminPage() {
                       </button>
                     </div>
 
-
                   </div>
                 ))}
               </div>
             )}
           </div>
         )}
-
 
         {/* ═══════════════════════════════════════════
             TAB 3: CONTENT & IMAGES
@@ -745,21 +701,19 @@ export default function PoojaAdminPage() {
               </div>
             </div>
 
-
             <div className="bg-[#141414] p-8 rounded-3xl border border-gray-800">
               <h2 className="text-xl font-bold text-white mb-6">Upload Section Photos</h2>
               
               <div className="grid md:grid-cols-3 gap-4">
-                <ImageUploadCard label="1. Hero Side Photo" currentUrl={content?.hero_side_image} uploading={uploadingField === 'hero_side_image'} onFileChange={(e) => handleImageUpload(e, 'hero_side_image')} />
-                <ImageUploadCard label="2. Solution Photo" currentUrl={content?.solution_image} uploading={uploadingField === 'solution_image'} onFileChange={(e) => handleImageUpload(e, 'solution_image')} />
-                <ImageUploadCard label="3. Accepted Flowers" currentUrl={content?.accepted_image} uploading={uploadingField === 'accepted_image'} onFileChange={(e) => handleImageUpload(e, 'accepted_image')} />
-                <ImageUploadCard label="4. Offered With Devotion" currentUrl={content?.problem_scene_1_image} uploading={uploadingField === 'problem_scene_1_image'} onFileChange={(e) => handleImageUpload(e, 'problem_scene_1_image')} />
-                <ImageUploadCard label="5. Pooja Ends" currentUrl={content?.problem_scene_2_image} uploading={uploadingField === 'problem_scene_2_image'} onFileChange={(e) => handleImageUpload(e, 'problem_scene_2_image')} />
-                <ImageUploadCard label="6. Mixed Waste" currentUrl={content?.problem_scene_3_image} uploading={uploadingField === 'problem_scene_3_image'} onFileChange={(e) => handleImageUpload(e, 'problem_scene_3_image')} />
-                <ImageUploadCard label="7. Journey Ends" currentUrl={content?.problem_scene_4_image} uploading={uploadingField === 'problem_scene_4_image'} onFileChange={(e) => handleImageUpload(e, 'problem_scene_4_image')} />
-                <ImageUploadCard label="8. Not Accepted Photo" currentUrl={content?.not_accepted_image} uploading={uploadingField === 'not_accepted_image'} onFileChange={(e) => handleImageUpload(e, 'not_accepted_image')} />
+                <ImageUploadCard label="1. Hero Side Photo" currentUrl={content?.hero_side_image} uploading={uploadingField === 'hero_side_image'} onFileChange={(e: any) => handleImageUpload(e, 'hero_side_image')} />
+                <ImageUploadCard label="2. Solution Photo" currentUrl={content?.solution_image} uploading={uploadingField === 'solution_image'} onFileChange={(e: any) => handleImageUpload(e, 'solution_image')} />
+                <ImageUploadCard label="3. Accepted Flowers" currentUrl={content?.accepted_image} uploading={uploadingField === 'accepted_image'} onFileChange={(e: any) => handleImageUpload(e, 'accepted_image')} />
+                <ImageUploadCard label="4. Offered With Devotion" currentUrl={content?.problem_scene_1_image} uploading={uploadingField === 'problem_scene_1_image'} onFileChange={(e: any) => handleImageUpload(e, 'problem_scene_1_image')} />
+                <ImageUploadCard label="5. Pooja Ends" currentUrl={content?.problem_scene_2_image} uploading={uploadingField === 'problem_scene_2_image'} onFileChange={(e: any) => handleImageUpload(e, 'problem_scene_2_image')} />
+                <ImageUploadCard label="6. Mixed Waste" currentUrl={content?.problem_scene_3_image} uploading={uploadingField === 'problem_scene_3_image'} onFileChange={(e: any) => handleImageUpload(e, 'problem_scene_3_image')} />
+                <ImageUploadCard label="7. Journey Ends" currentUrl={content?.problem_scene_4_image} uploading={uploadingField === 'problem_scene_4_image'} onFileChange={(e: any) => handleImageUpload(e, 'problem_scene_4_image')} />
+                <ImageUploadCard label="8. Not Accepted Photo" currentUrl={content?.not_accepted_image} uploading={uploadingField === 'not_accepted_image'} onFileChange={(e: any) => handleImageUpload(e, 'not_accepted_image')} />
               </div>
-
 
               <div className="mt-8 border-t border-gray-800 pt-6">
                 <h3 className="text-lg font-bold text-white mb-4 flex items-center justify-between">
@@ -781,7 +735,6 @@ export default function PoojaAdminPage() {
                 </div>
               </div>
             </div>
-
 
             <form onSubmit={handleSaveContent} className="bg-[#141414] p-8 rounded-3xl border border-gray-800">
               <h2 className="text-xl font-bold text-white mb-6">Edit Text & Pricing</h2>
@@ -830,7 +783,6 @@ export default function PoojaAdminPage() {
           </div>
         )}
 
-
         {/* ═══════════════════════════════════════════
             TAB 4: POINTS
             ═══════════════════════════════════════════ */}
@@ -865,7 +817,6 @@ export default function PoojaAdminPage() {
     </div>
   )
 }
-
 
 function ImageUploadCard({ label, sublabel, currentUrl, uploading, onFileChange }: { label: string; sublabel?: string; currentUrl?: string; uploading: boolean; onFileChange: any }) {
   return (
