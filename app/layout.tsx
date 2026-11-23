@@ -1,3 +1,4 @@
+// app/layout.tsx
 import type { Metadata } from 'next'
 import Script from 'next/script'
 import './globals.css'
@@ -331,7 +332,7 @@ export default async function RootLayout({
           {`
             (function() {
               var trackingId = 'e6b4afde-7892-4faa-9761-e7f063885b08';
-              var endpoint = 'https://csquare360.space/api/public/events';
+              var endpoint = 'https://csquare360.space/api/public/intake';
 
               var visitorId = localStorage.getItem('lf_visitor_id');
               if (!visitorId) {
@@ -363,18 +364,11 @@ export default async function RootLayout({
               }
 
               function sendEvent(data) {
-                var bodyStr = JSON.stringify(data);
-                if (navigator.sendBeacon) {
-                  try {
-                    var blob = new Blob([bodyStr], { type: 'application/json' });
-                    if (navigator.sendBeacon(endpoint, blob)) return;
-                  } catch (e) {}
-                }
                 try {
                   fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: bodyStr,
+                    body: JSON.stringify(data),
                     mode: 'cors',
                     keepalive: true
                   }).catch(function(){});
