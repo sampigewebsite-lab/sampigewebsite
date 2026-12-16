@@ -76,22 +76,23 @@ export default function TempleMap({ points }: TempleMapProps) {
 
       const map = L.map(mapContainerRef.current, {
         center: [defaultLat, defaultLng],
-        zoom: 14,
-        zoomControl: true,
+        zoom: 15,
+        zoomControl: false, // Disabling top-left to place cleanly at bottom-right
         scrollWheelZoom: false,
       });
 
       mapInstanceRef.current = map;
 
-      // CartoDB Dark Matter tiles (Dark Mode)
-      L.tileLayer(
-        "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-        {
-          attribution: '&copy; <a href="https://carto.com/">CARTO</a> &copy; OpenStreetMap',
-          subdomains: "abcd",
-          maxZoom: 19,
-        }
-      ).addTo(map);
+      // Add zoom control at bottom-right so it never clashes with top badges or popups
+      L.control.zoom({ position: "bottomright" }).addTo(map);
+
+      // OpenStreetMap Tiles with Dark Mode class (NO API key, NO watermark, 100% free forever)
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+        subdomains: ["a", "b", "c"],
+        maxZoom: 19,
+        className: "osm-dark-tiles",
+      }).addTo(map);
 
       // Custom Gold Pin Marker
       const createGoldIcon = (isSelected: boolean) =>
@@ -108,7 +109,7 @@ export default function TempleMap({ points }: TempleMapProps) {
               display: flex;
               align-items: center;
               justify-content: center;
-              box-shadow: 0 0 16px rgba(255,179,0, ${isSelected ? "0.9" : "0.6"});
+              box-shadow: 0 0 16px rgba(255,179,0, ${isSelected ? "0.95" : "0.65"});
               border: 2px solid #FFFFFF;
               transition: all 0.3s ease;
             ">
@@ -271,6 +272,10 @@ export default function TempleMap({ points }: TempleMapProps) {
   return (
     <div className="w-full space-y-6">
       <style jsx global>{`
+        /* Dark Theme filter for OpenStreetMap: pure dark aesthetic with no API keys */
+        .osm-dark-tiles {
+          filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7) !important;
+        }
         .custom-leaflet-popup .leaflet-popup-content-wrapper {
           background: transparent !important;
           padding: 0 !important;
@@ -284,6 +289,24 @@ export default function TempleMap({ points }: TempleMapProps) {
         .custom-leaflet-popup .leaflet-popup-content {
           margin: 0 !important;
           line-height: inherit !important;
+        }
+        /* Style bottom-right zoom buttons to match dark UI */
+        .leaflet-control-zoom a {
+          background-color: #141414 !important;
+          color: #FFB300 !important;
+          border-color: rgba(255, 255, 255, 0.15) !important;
+        }
+        .leaflet-control-zoom a:hover {
+          background-color: #27272a !important;
+          color: #FFFFFF !important;
+        }
+        .leaflet-control-attribution {
+          background: rgba(0, 0, 0, 0.7) !important;
+          color: #71717a !important;
+          font-size: 9px !important;
+        }
+        .leaflet-control-attribution a {
+          color: #a1a1aa !important;
         }
       `}</style>
 
@@ -343,8 +366,8 @@ export default function TempleMap({ points }: TempleMapProps) {
         <div className="lg:col-span-8 bg-[#141414] border border-gray-800 rounded-3xl overflow-hidden relative shadow-2xl h-[420px] md:h-[500px]">
           <div ref={mapContainerRef} className="w-full h-full z-10" />
 
-          {/* Map Overlay Badge */}
-          <div className="absolute top-3 left-3 z-[400] bg-black/80 backdrop-blur-md border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5 pointer-events-none">
+          {/* Map Overlay Badge positioned in top-left with no collision */}
+          <div className="absolute top-4 left-4 z-[400] bg-black/85 backdrop-blur-md border border-white/10 px-3.5 py-1.5 rounded-xl flex items-center gap-2 pointer-events-none shadow-lg">
             <span className="w-2 h-2 rounded-full bg-[#FFB300] animate-pulse" />
             <span className="text-[11px] font-extrabold text-white tracking-wide">
               {activeArea === "All" ? "Bengaluru Collection Points" : `${activeArea} Sector`}
