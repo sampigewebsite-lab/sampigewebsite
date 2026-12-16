@@ -1,12 +1,13 @@
 import { createClient } from '@/lib/supabase/server'
 import { Metadata } from 'next'
 import Link from 'next/link'
+import TempleMap from '@/components/greens-and-browns/TempleMap'
 import { 
   ArrowRight, Info, CheckCircle2, ChevronRight, Activity, 
-  Leaf, ShieldAlert
+  Leaf, ShieldAlert, Users, MapPin
 } from 'lucide-react'
 
-// Force Next.js to fetch fresh data from Supabase (bypasses cache when you upload photos)
+// Force Next.js to fetch fresh data from Supabase
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -56,14 +57,18 @@ export default async function GreensAndBrownsStandalonePage() {
     { data: stats },
     { data: monthlyData },
     { data: gallery },
-    { data: participation }
+    { data: participation },
+    { data: team },
+    { data: mapPoints }
   ] = await Promise.all([
     supabase.from('gb_project_settings').select('*').order('created_at', { ascending: false }).limit(1),
     supabase.from('gb_process_steps').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
     supabase.from('gb_impact_stats').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
     supabase.from('gb_monthly_impact').select('*').eq('is_active', true).order('year', { ascending: false }).order('sort_order', { ascending: true }),
     supabase.from('gb_gallery').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
-    supabase.from('gb_participation').select('*').eq('is_active', true).order('sort_order', { ascending: true })
+    supabase.from('gb_participation').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
+    supabase.from('gb_team_members').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
+    supabase.from('gb_collection_points').select('*').eq('is_active', true).order('sort_order', { ascending: true })
   ])
 
   const settings = settingsList?.[0]
@@ -118,16 +123,16 @@ export default async function GreensAndBrownsStandalonePage() {
 
               <div className="flex flex-wrap gap-3 pt-2">
                 <a 
-                  href="#composting-flow" 
+                  href="#collection-map" 
                   className="px-5 py-3 bg-[#FFB300] hover:bg-[#FFCA28] text-black font-extrabold rounded-xl transition-all flex items-center gap-2 text-xs md:text-sm"
                 >
-                  {settings?.hero_cta_text || 'Explore the Process'} <ArrowRight className="w-4 h-4" />
+                  <MapPin className="w-4 h-4" /> View Temple Map
                 </a>
                 <a 
-                  href="#ecosystem-impact" 
+                  href="#composting-flow" 
                   className="px-5 py-3 bg-transparent hover:bg-white/5 border border-gray-800 text-gray-300 font-bold rounded-xl transition-all text-xs md:text-sm"
                 >
-                  {settings?.hero_cta_secondary_text || 'See Our Impact'}
+                  {settings?.hero_cta_text || 'Explore the Process'}
                 </a>
               </div>
             </div>
@@ -189,8 +194,30 @@ export default async function GreensAndBrownsStandalonePage() {
         </div>
       </section>
 
+      {/* INTERACTIVE TEMPLE COLLECTION MAP SECTION */}
+      {mapPoints && mapPoints.length > 0 && (
+        <section id="collection-map" className="py-16 bg-gradient-to-b from-[#0A0A0A] to-[#141414] border-t border-b border-gray-900">
+          <div className="container mx-auto px-4 max-w-5xl">
+            <div className="text-center space-y-2 mb-10">
+              <div className="inline-flex items-center gap-2 border border-[#FFB300]/25 bg-[#FFB300]/10 px-3 py-1 rounded-full mb-1">
+                <MapPin className="w-3.5 h-3.5 text-[#FFB300]" />
+                <span className="text-[#FFB300] text-[11px] font-extrabold tracking-wider uppercase">
+                  Bengaluru Temple Network
+                </span>
+              </div>
+              <h2 className="text-2xl md:text-4xl font-extrabold text-white">Where We Collect Flowers</h2>
+              <p className="text-gray-400 text-xs md:text-sm max-w-xl mx-auto">
+                Currently collecting from temples in Malleshwaram and expanding across Bengaluru. Hover over any pin to view collection bins and intake weights.
+              </p>
+            </div>
+
+            <TempleMap points={mapPoints} />
+          </div>
+        </section>
+      )}
+
       {/* WASTE COMPARISON TIMELINE */}
-      <section className="py-14 bg-[#141414]/50 border-t border-b border-gray-900">
+      <section className="py-14 bg-[#141414]/50 border-b border-gray-900">
         <div className="container mx-auto px-4 max-w-5xl">
           <div className="text-center space-y-2 mb-10">
             <h3 className="text-xl md:text-2xl font-black text-white">{settings?.why_heading || 'From Waste to Resource'}</h3>
@@ -233,7 +260,7 @@ export default async function GreensAndBrownsStandalonePage() {
         </div>
       </section>
 
-      {/* 6-STEP COMPOSTING FLOW (NOW INCLUDES UPLOADED STEP IMAGES) */}
+      {/* 6-STEP COMPOSTING FLOW */}
       <section id="composting-flow" className="py-16 bg-black relative">
         <div className="container mx-auto px-4 max-w-5xl">
           <div className="text-center space-y-2 mb-12">
@@ -261,7 +288,6 @@ export default async function GreensAndBrownsStandalonePage() {
                     <p className="text-gray-400 text-xs leading-relaxed">{st.description}</p>
                   </div>
 
-                  {/* DISPLAY UPLOADED STEP IMAGE HERE */}
                   {st.image_url && (
                     <div className="aspect-video w-full rounded-2xl overflow-hidden border border-gray-800 mt-3">
                       <img src={st.image_url} alt={st.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
@@ -325,6 +351,66 @@ export default async function GreensAndBrownsStandalonePage() {
                 allowFullScreen
                 loading="lazy"
               />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* PEOPLE BEHIND THIS PROJECT (TEAM) */}
+      {team && team.length > 0 && (
+        <section className="py-16 bg-gradient-to-b from-[#0A0A0A] to-black border-b border-gray-900">
+          <div className="container mx-auto px-4 max-w-5xl">
+            <div className="text-center space-y-2 mb-12">
+              <div className="inline-flex items-center gap-2 border border-[#FFB300]/25 bg-[#FFB300]/10 px-3 py-1 rounded-full mb-1">
+                <Users className="w-3.5 h-3.5 text-[#FFB300]" />
+                <span className="text-[#FFB300] text-[11px] font-extrabold tracking-wider uppercase">
+                  Project Champions
+                </span>
+              </div>
+              <h2 className="text-2xl md:text-4xl font-extrabold text-white">People Behind This Project</h2>
+              <p className="text-gray-400 text-xs md:text-sm max-w-xl mx-auto">
+                Meet the passionate individuals leading the collection, segregation, and composting operations.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              {team.map((member) => (
+                <div 
+                  key={member.id} 
+                  className="bg-[#141414] border border-gray-900 rounded-3xl overflow-hidden flex flex-col justify-between hover:border-[#FFB300]/30 transition-all group"
+                >
+                  <div>
+                    <div className="aspect-[4/5] relative w-full bg-zinc-900 overflow-hidden">
+                      {member.image_url ? (
+                        <img 
+                          src={member.image_url} 
+                          alt={member.name} 
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center bg-zinc-900/80 text-zinc-600">
+                          <Users className="w-12 h-12 text-[#FFB300]/30 mb-1" />
+                          <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">Greens & Browns</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-5 space-y-1.5">
+                      <h3 className="text-base font-bold text-white group-hover:text-[#FFB300] transition-colors">
+                        {member.name}
+                      </h3>
+                      <p className="text-xs font-semibold text-[#FFB300] leading-snug">
+                        {member.role}
+                      </p>
+                      {member.bio && (
+                        <p className="text-xs text-gray-400 leading-relaxed mt-2 line-clamp-3">
+                          {member.bio}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </section>
