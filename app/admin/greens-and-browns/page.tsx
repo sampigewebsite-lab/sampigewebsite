@@ -238,21 +238,30 @@ export default function AdminGreensAndBrownsPage() {
   }
 
   // Upload image helper with client-side compression
-  async function handleImageUpload(
+    async function handleImageUpload(
     file: File,
     onSuccess: (url: string) => void
   ) {
     if (!file) return;
     setUploadingImage(true);
     try {
-      let uploadFile = file;
+      let fileToUpload: File = file;
+
       try {
-        uploadFile = await compressImage(file, { maxWidth: 1200, quality: 0.8 });
+        const compressedResult = await compressImage(file, {
+          maxDimension: 1200,
+          quality: 0.8,
+        });
+        if (compressedResult?.file) {
+          fileToUpload = compressedResult.file;
+        }
       } catch (cErr) {
-        console.warn("Client compression skipped:", cErr);
+        console.warn("Client compression skipped, uploading original:", cErr);
       }
 
-      const fileExt = uploadFile.name.split(".").pop();
+      // Safely extract extension and generate unique filename
+      const rawName = fileToUpload.name || file.name || "image.jpg";
+      const fileExt = rawName.includes(".") ? rawName.split(".").pop() : "jpg";
       const fileName = `gb_${Date.now()}_${Math.random()
         .toString(36)
         .substring(2, 8)}.${fileExt}`;
@@ -260,21 +269,29 @@ export default function AdminGreensAndBrownsPage() {
 
       const { error: uploadError } = await supabase.storage
         .from("gallery")
-        .upload(filePath, uploadFile);
+        .upload(filePath, fileToUpload, {
+          cacheControl: "3600",
+          upsert: false,
+        });
 
       if (uploadError) {
+        // Fallback to "public" bucket if "gallery" bucket is not configured
         const { error: fallbackError } = await supabase.storage
           .from("public")
-          .upload(filePath, uploadFile);
+          .upload(filePath, fileToUpload, {
+            cacheControl: "3600",
+            upsert: false,
+          });
         if (fallbackError) throw fallbackError;
         const { data } = supabase.storage.from("public").getPublicUrl(filePath);
         onSuccess(data.publicUrl);
-        toast.success("Image uploaded!");
+        toast.success("Image uploaded successfully!");
         return;
       }
+
       const { data } = supabase.storage.from("gallery").getPublicUrl(filePath);
       onSuccess(data.publicUrl);
-      toast.success("Image uploaded!");
+      toast.success("Image uploaded successfully!");
     } catch (err: any) {
       toast.error(
         err.message || "Upload failed. You can paste an image URL directly."
@@ -283,7 +300,6 @@ export default function AdminGreensAndBrownsPage() {
       setUploadingImage(false);
     }
   }
-
   /* ------------------------------------------------------------------ */
   /* Geocoding Lookup Helper (Auto Find Lat/Lng for Temple)             */
   /* ------------------------------------------------------------------ */
