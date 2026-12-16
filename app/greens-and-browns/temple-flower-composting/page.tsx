@@ -399,9 +399,11 @@ export default async function GreensAndBrownsStandalonePage() {
                       <h3 className="text-base font-bold text-white group-hover:text-[#FFB300] transition-colors">
                         {member.name}
                       </h3>
-                      <p className="text-xs font-semibold text-[#FFB300] leading-snug">
-                        {member.role}
-                      </p>
+{member.role && (
+  <p className="text-xs font-semibold text-[#FFB300] leading-snug">
+    {member.role}
+  </p>
+)}
                       {member.bio && (
                         <p className="text-xs text-gray-400 leading-relaxed mt-2 line-clamp-3">
                           {member.bio}

@@ -715,27 +715,33 @@ export default function AdminGreensAndBrownsPage() {
     setTeamModalOpen(true);
   }
 
-  async function handleSaveTeam() {
+    async function handleSaveTeam() {
     if (!teamForm.name.trim()) {
       toast.error("Member name is required");
       return;
     }
-    if (!teamForm.role.trim()) {
-      toast.error("Role / Designation is required");
-      return;
-    }
+
+    // Role is now optional, so no validation check here
+
     try {
+      const payload = {
+        ...teamForm,
+        name: teamForm.name.trim(),
+        role: teamForm.role?.trim() || null,
+        bio: teamForm.bio?.trim() || null,
+      };
+
       if (editingTeam) {
         const { error } = await supabase
           .from("gb_team_members")
-          .update(teamForm)
+          .update(payload)
           .eq("id", editingTeam.id);
         if (error) throw error;
         toast.success("Team member updated");
       } else {
         const { error } = await supabase
           .from("gb_team_members")
-          .insert([teamForm]);
+          .insert([payload]);
         if (error) throw error;
         toast.success("Team member added");
       }
@@ -2048,18 +2054,18 @@ export default function AdminGreensAndBrownsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-zinc-400 mb-1 font-bold uppercase">
-                      Role / Designation *
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Project Director & Composting Lead"
-                      value={teamForm.role}
-                      onChange={(e) =>
-                        setTeamForm({ ...teamForm, role: e.target.value })
-                      }
-                      className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-sm text-[#FFB300] focus:border-[#FFB300] outline-none font-semibold"
-                    />
+<label className="block text-zinc-400 mb-1 font-bold uppercase">
+  Role / Designation (Optional)
+</label>
+<input
+  type="text"
+  placeholder="e.g. Project Director & Composting Lead"
+  value={teamForm.role}
+  onChange={(e) =>
+    setTeamForm({ ...teamForm, role: e.target.value })
+  }
+  className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-sm text-[#FFB300] focus:border-[#FFB300] outline-none font-semibold"
+/>
                   </div>
                   <div>
                     <label className="block text-zinc-400 mb-1 font-bold uppercase">
